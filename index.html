@@ -281,8 +281,8 @@
 
   <script>
     // STEP 3: Replace these with your Supabase project details.
-   const SUPABASE_URL = "https://dwwdspsxadnsjfboazbc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_p4aS70fBXROCOjgnZjO2XQ_3o-0I1J5";
+    const SUPABASE_URL = "https://dwwdspsxadnsjfboazbc.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_p4aS70fBXROCOjgnZjO2XQ_3o-0I1J5";
 
     const configured =
       SUPABASE_URL.startsWith("https://") &&
@@ -301,75 +301,35 @@ const SUPABASE_KEY = "sb_publishable_p4aS70fBXROCOjgnZjO2XQ_3o-0I1J5";
       $("status").style.display = "block";
     }
 
-   function getVideoInfo(value) {
-  try {
-    const url = new URL(value.trim());
+    function getYouTubeId(value) {
+      try {
+        const url = new URL(value.trim());
+        let id = "";
 
-    if (url.protocol !== "https:") return null;
+        if (url.hostname === "youtu.be" ||
+            url.hostname === "www.youtu.be") {
+          id = url.pathname.slice(1).split("/")[0];
+        } else if (
+          ["youtube.com", "www.youtube.com", "m.youtube.com",
+           "youtube-nocookie.com", "www.youtube-nocookie.com"]
+          .includes(url.hostname)
+        ) {
+          if (url.pathname === "/watch") {
+            id = url.searchParams.get("v") || "";
+          } else if (
+            url.pathname.startsWith("/embed/") ||
+            url.pathname.startsWith("/shorts/") ||
+            url.pathname.startsWith("/live/")
+          ) {
+            id = url.pathname.split("/")[2] || "";
+          }
+        }
 
-    const host = url.hostname.toLowerCase();
-    const path = url.pathname;
-
-    // YouTube videos
-    if (
-      ["youtube.com", "www.youtube.com", "m.youtube.com",
-       "youtube-nocookie.com", "www.youtube-nocookie.com"]
-      .includes(host)
-    ) {
-      let id = "";
-
-      if (path === "/watch") {
-        id = url.searchParams.get("v") || "";
-      } else if (
-        path.startsWith("/embed/") ||
-        path.startsWith("/shorts/") ||
-        path.startsWith("/live/")
-      ) {
-        id = path.split("/")[2] || "";
+        return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+      } catch {
+        return null;
       }
-
-      if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) return null;
-
-      return {
-        type: "youtube",
-        id,
-        embedUrl: `https://www.youtube-nocookie.com/embed/${id}`,
-        thumbnail: `https://img.youtube.com/vi/${id}/hqdefault.jpg`
-      };
     }
-
-    // Short YouTube links
-    if (["youtu.be", "www.youtu.be"].includes(host)) {
-      const id = path.slice(1).split("/")[0];
-
-      if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) return null;
-
-      return {
-        type: "youtube",
-        id,
-        embedUrl: `https://www.youtube-nocookie.com/embed/${id}`,
-        thumbnail: `https://img.youtube.com/vi/${id}/hqdefault.jpg`
-      };
-    }
-
-    // Direct video files
-    if (/\.(mp4|webm|ogg|ogv)(?:$)/i.test(path)) {
-      return {
-        type: "file",
-        url: url.href
-      };
-    }
-
-    // Other website video players
-    return {
-      type: "embed",
-      url: url.href
-    };
-
-  } catch {
-    return null;
-  }
-}
 
     function playVideo(video) {
       const id = getYouTubeId(video.url);
