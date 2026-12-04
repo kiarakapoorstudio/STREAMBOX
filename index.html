@@ -1,0 +1,537 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STREAMBOX — Watch Videos</title>
+  <meta name="description" content="Watch videos on STREAMBOX.">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #090b10;
+      --panel: #121620;
+      --border: #242b38;
+      --text: #f5f7fb;
+      --muted: #98a2b3;
+      --accent: #7565ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, Arial, sans-serif;
+    }
+
+    header {
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6%;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(9,11,16,.96);
+      z-index: 10;
+    }
+
+    .logo {
+      font-size: 23px;
+      font-weight: 900;
+      letter-spacing: -1px;
+    }
+
+    .logo span { color: var(--accent); }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 17px;
+      font-weight: 700;
+      cursor: pointer;
+      color: white;
+      background: var(--accent);
+    }
+
+    button.secondary {
+      background: #242b38;
+    }
+
+    button.danger { background: #a83245; }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    main {
+      width: min(1200px, 90%);
+      margin: 42px auto;
+    }
+
+    .hero {
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      font-size: clamp(30px, 5vw, 48px);
+      margin: 0 0 10px;
+      letter-spacing: -1.5px;
+    }
+
+    p { color: var(--muted); }
+
+    .player {
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      display: grid;
+      place-items: center;
+    }
+
+    .player iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .placeholder {
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+    }
+
+    .video-title {
+      font-size: 23px;
+      margin: 20px 0 6px;
+    }
+
+    .section-heading {
+      margin: 45px 0 20px;
+      font-size: 25px;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 20px;
+    }
+
+    .video-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform .2s, border-color .2s;
+    }
+
+    .video-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+
+    .video-card img {
+      width: 100%;
+      display: block;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #171b25;
+    }
+
+    .card-info { padding: 15px; }
+    .card-info h3 { margin: 0 0 7px; font-size: 16px; }
+    .card-info p { margin: 0; font-size: 13px; }
+
+    .admin-panel {
+      display: none;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-top: 35px;
+    }
+
+    .admin-panel.open { display: block; }
+
+    .admin-panel h2 { margin-top: 0; }
+
+    input, textarea {
+      width: 100%;
+      padding: 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #090b10;
+      color: white;
+      font: inherit;
+      margin: 7px 0 16px;
+    }
+
+    label { font-size: 14px; color: #cbd2df; }
+
+    .admin-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .notice {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 12px 0;
+    }
+
+    .status {
+      padding: 12px;
+      border-radius: 9px;
+      background: #202637;
+      margin: 12px 0;
+      display: none;
+    }
+
+    footer {
+      text-align: center;
+      padding: 35px 20px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      margin-top: 60px;
+    }
+
+    @media (max-width: 600px) {
+      header { padding: 0 5%; }
+      main { width: 92%; margin-top: 28px; }
+      .admin-panel { padding: 17px; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="logo">STREAM<span>BOX</span></div>
+    <button class="secondary" id="adminToggle">Admin Login</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Watch something amazing.</h1>
+      <p>Your place for videos, stories, and entertainment.</p>
+    </section>
+
+    <section>
+      <div class="player" id="player">
+        <div class="placeholder">
+          <h2>Welcome to STREAMBOX</h2>
+          <p>Choose a video below to start watching.</p>
+        </div>
+      </div>
+      <h2 class="video-title" id="currentTitle">Featured videos</h2>
+      <p id="currentDescription">Select a video from the collection below.</p>
+    </section>
+
+    <h2 class="section-heading">Latest videos</h2>
+    <section class="gallery" id="gallery">
+      <p class="notice">Loading videos...</p>
+    </section>
+
+    <section class="admin-panel" id="adminPanel">
+      <h2>Admin Panel</h2>
+      <p class="notice">Sign in to manage the videos published on your website.</p>
+
+      <div id="loginForm">
+        <label for="email">Admin email</label>
+        <input id="email" type="email" placeholder="you@example.com">
+
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="Your password">
+
+        <button id="loginButton">Sign in</button>
+      </div>
+
+      <div id="manageForm" hidden>
+        <div class="status" id="status"></div>
+
+        <label for="videoTitle">Video title</label>
+        <input id="videoTitle" maxlength="150" placeholder="Enter a video title">
+
+        <label for="videoUrl">YouTube video link</label>
+        <input id="videoUrl" placeholder="https://www.youtube.com/watch?v=...">
+
+        <label for="videoDescription">Description (optional)</label>
+        <textarea id="videoDescription" rows="3" maxlength="1000"
+          placeholder="Write a short description"></textarea>
+
+        <div class="admin-actions">
+          <button id="publishButton">Publish Video</button>
+          <button class="secondary" id="logoutButton">Sign out</button>
+        </div>
+
+        <h3>Your published videos</h3>
+        <div id="adminVideos"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>© 2026 STREAMBOX. All rights reserved.</footer>
+
+  <script>
+    // STEP 3: Replace these with your Supabase project details.
+    const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+    const SUPABASE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+
+    const configured =
+      SUPABASE_URL.startsWith("https://") &&
+      !SUPABASE_URL.includes("YOUR_") &&
+      !SUPABASE_KEY.includes("YOUR_");
+
+    const db = configured
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
+
+    const $ = id => document.getElementById(id);
+    let videos = [];
+
+    function showStatus(message) {
+      $("status").textContent = message;
+      $("status").style.display = "block";
+    }
+
+    function getYouTubeId(value) {
+      try {
+        const url = new URL(value.trim());
+        let id = "";
+
+        if (url.hostname === "youtu.be" ||
+            url.hostname === "www.youtu.be") {
+          id = url.pathname.slice(1).split("/")[0];
+        } else if (
+          ["youtube.com", "www.youtube.com", "m.youtube.com",
+           "youtube-nocookie.com", "www.youtube-nocookie.com"]
+          .includes(url.hostname)
+        ) {
+          if (url.pathname === "/watch") {
+            id = url.searchParams.get("v") || "";
+          } else if (
+            url.pathname.startsWith("/embed/") ||
+            url.pathname.startsWith("/shorts/") ||
+            url.pathname.startsWith("/live/")
+          ) {
+            id = url.pathname.split("/")[2] || "";
+          }
+        }
+
+        return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function playVideo(video) {
+      const id = getYouTubeId(video.url);
+      if (!id) return;
+
+      $("player").innerHTML = `
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/${id}"
+          title="YouTube video player"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen>
+        </iframe>`;
+
+      $("currentTitle").textContent = video.title;
+      $("currentDescription").textContent = video.description || "";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderGallery() {
+      const gallery = $("gallery");
+      gallery.innerHTML = "";
+
+      if (!videos.length) {
+        gallery.innerHTML =
+          '<p class="notice">No videos have been published yet.</p>';
+        return;
+      }
+
+      videos.forEach(video => {
+        const id = getYouTubeId(video.url);
+        if (!id) return;
+
+        const card = document.createElement("article");
+        card.className = "video-card";
+
+        const image = document.createElement("img");
+        image.src = `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+        image.alt = video.title;
+        image.loading = "lazy";
+
+        const info = document.createElement("div");
+        info.className = "card-info";
+
+        const title = document.createElement("h3");
+        title.textContent = video.title;
+
+        const description = document.createElement("p");
+        description.textContent = video.description || "Watch now";
+
+        info.append(title, description);
+        card.append(image, info);
+        card.addEventListener("click", () => playVideo(video));
+        gallery.append(card);
+      });
+    }
+
+    async function loadVideos() {
+      if (!db) {
+        $("gallery").innerHTML =
+          '<p class="notice">Database setup is needed before videos can appear.</p>';
+        return;
+      }
+
+      const { data, error } = await db
+        .from("videos")
+        .select("id,title,url,description,created_at")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        $("gallery").innerHTML =
+          '<p class="notice">Could not load videos. Check your database setup.</p>';
+        return;
+      }
+
+      videos = data || [];
+      renderGallery();
+      renderAdminVideos();
+    }
+
+    function renderAdminVideos() {
+      const container = $("adminVideos");
+      container.innerHTML = "";
+
+      videos.forEach(video => {
+        const row = document.createElement("div");
+        row.style.cssText =
+          "display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #242b38";
+
+        const title = document.createElement("span");
+        title.textContent = video.title;
+
+        const remove = document.createElement("button");
+        remove.className = "danger";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", async () => {
+          if (!confirm(`Delete "${video.title}"?`)) return;
+
+          const { error } = await db
+            .from("videos")
+            .delete()
+            .eq("id", video.id);
+
+          if (error) {
+            showStatus("Could not delete video: " + error.message);
+          } else {
+            showStatus("Video deleted.");
+            await loadVideos();
+          }
+        });
+
+        row.append(title, remove);
+        container.append(row);
+      });
+    }
+
+    $("adminToggle").addEventListener("click", () => {
+      $("adminPanel").classList.toggle("open");
+      $("adminPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    $("loginButton").addEventListener("click", async () => {
+      if (!db) {
+        alert("Complete the Supabase setup first.");
+        return;
+      }
+
+      const email = $("email").value.trim();
+      const password = $("password").value;
+
+      const { error } = await db.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        alert("Sign-in failed: " + error.message);
+        return;
+      }
+
+      $("loginForm").hidden = true;
+      $("manageForm").hidden = false;
+      $("adminToggle").textContent = "Admin Panel";
+      await loadVideos();
+    });
+
+    $("logoutButton").addEventListener("click", async () => {
+      await db.auth.signOut();
+      $("loginForm").hidden = false;
+      $("manageForm").hidden = true;
+      $("adminToggle").textContent = "Admin Login";
+    });
+
+    $("publishButton").addEventListener("click", async () => {
+      const title = $("videoTitle").value.trim();
+      const url = $("videoUrl").value.trim();
+      const description = $("videoDescription").value.trim();
+
+      if (!title || !url) {
+        showStatus("Please enter a title and YouTube link.");
+        return;
+      }
+
+      if (!getYouTubeId(url)) {
+        showStatus("Please enter a valid YouTube video link.");
+        return;
+      }
+
+      $("publishButton").disabled = true;
+
+      const { error } = await db.from("videos").insert({
+        title,
+        url,
+        description
+      });
+
+      $("publishButton").disabled = false;
+
+      if (error) {
+        showStatus("Publish failed: " + error.message);
+        return;
+      }
+
+      $("videoTitle").value = "";
+      $("videoUrl").value = "";
+      $("videoDescription").value = "";
+      showStatus("Video published successfully!");
+      await loadVideos();
+    });
+
+    async function restoreSession() {
+      if (!db) return;
+
+      const { data } = await db.auth.getSession();
+
+      if (data.session) {
+        $("loginForm").hidden = true;
+        $("manageForm").hidden = false;
+        $("adminToggle").textContent = "Admin Panel";
+      }
+
+      await loadVideos();
+    }
+
+    restoreSession();
+  </script>
+</body>
+</html>
